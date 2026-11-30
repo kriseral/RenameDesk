@@ -4,7 +4,7 @@ RenameDesk 是一款仅面向 Windows 桌面端的本地批量文件重命名工
 
 ## 当前状态
 
-项目目前处于**需求与架构准备阶段**，工作区已包含产品原型、需求设计、技术选型、项目计划和分阶段开发任务。应用源码将在需求基线确认后按计划实现。
+项目已进入**阶段 1：工程骨架**。当前原型验证 Tauri 2、Vue 3、TypeScript 与 Rust 的桌面通信，只提供应用信息命令；**尚未实现目录扫描、预览规则或文件改名，不会触碰用户文件**。
 
 ## 已确认技术栈
 
@@ -12,7 +12,7 @@ RenameDesk 是一款仅面向 Windows 桌面端的本地批量文件重命名工
 - Vue 3
 - TypeScript
 - Rust
-- Windows 桌面端（唯一目标平台）
+- Windows 桌面端（首个构建目标为 x64 MSVC）
 
 ## 文档
 
@@ -23,6 +23,42 @@ RenameDesk 是一款仅面向 Windows 桌面端的本地批量文件重命名工
 - [领域词汇表](GLOSSARY.md)
 - [ADR：桌面技术栈](docs/adr/0001-tauri-vue-rust.md)
 - [ADR：持久化重命名操作日志](docs/adr/0002-persistent-rename-journal.md)
+- [ADR：Windows 文件系统安全边界](docs/adr/0003-windows-filesystem-safety-boundary.md)
+- [开发进度与环境缺项](docs/development-status.md)
+
+## 开发环境
+
+- Windows x64
+- Node.js 22.14.0（见 `.nvmrc`）与 npm
+- Rust stable，目标 `x86_64-pc-windows-msvc`
+- Microsoft C++ Build Tools 与 Windows SDK（Tauri Windows 开发依赖）
+- WebView2 Runtime（现代 Windows 通常已安装；需在最低支持版本验收时另行验证）
+
+## 安装与运行
+
+```powershell
+npm ci
+npm run tauri -- dev
+```
+
+仅在浏览器中开发 UI（将使用明确标记的 mock 后端）：
+
+```powershell
+npm run dev
+```
+
+## 检查与测试
+
+```powershell
+npm run check
+npm test
+npm run build
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --manifest-path src-tauri/Cargo.toml --locked
+npm run tauri -- build --no-bundle
+```
+
+完整 Windows 工程构建也由 `.github/workflows/ci.yml` 验证。
 
 ## 设计重点
 
