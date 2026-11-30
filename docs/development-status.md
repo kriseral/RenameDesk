@@ -19,7 +19,7 @@
 - Rust 当前只公开 `get_app_info`，不提供路径扫描、文件读取或文件改名命令。
 - 应用能力只含 Tauri core 默认权限。
 - Windows CI 覆盖前端类型检查/测试/构建、Rust格式和单测、clippy、Tauri桌面构建。
-- `npm run tauri -- dev` 已在WebView2中完成编译并启动 `target\debug\renamedesk.exe`；Rust command/前端 bridge 有契约测试，尚未建立自动化窗口内点击断言。
+- `npm run tauri -- dev` 已在WebView2中完成编译并启动 `target/debug/renamedesk.exe`；Rust command/前端 bridge 有契约测试，尚未建立自动化窗口内点击断言。
 
 ## 当前开发机环境观察
 
