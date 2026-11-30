@@ -1,5 +1,5 @@
 mod commands;
-mod domain;
+pub mod domain;
 
 pub fn run() {
     tauri::Builder::default()
