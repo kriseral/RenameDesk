@@ -4,7 +4,7 @@ RenameDesk 是一款仅面向 Windows 桌面端的本地批量文件重命名工
 
 ## 当前状态
 
-项目已完成**阶段 1：工程骨架**，并开始阶段 2 的文件名领域建模。当前桌面原型可在 Windows WebView2 中启动，提供无破坏性的应用信息 IPC；Rust 已有文件名拆分和候选名称校验纯函数。**尚未实现目录扫描、实时预览、重命名或撤销，不会触碰用户文件。**
+阶段 1 的 S1-01 至 S1-06 代码实现已完成，Windows GitHub Actions 验证待运行。桌面原型包含 Tauri IPC、前端 bridge/mock、Windows 模块边界和版本化本地偏好存储；本阶段新增代码未在本机编译或测试，按项目约定由 Windows CI 验证。**尚未实现目录扫描、实时预览、重命名或撤销，不会触碰用户文件。**
 
 ## 已确认技术栈
 
@@ -24,6 +24,8 @@ RenameDesk 是一款仅面向 Windows 桌面端的本地批量文件重命名工
 - [ADR：桌面技术栈](docs/adr/0001-tauri-vue-rust.md)
 - [ADR：持久化重命名操作日志](docs/adr/0002-persistent-rename-journal.md)
 - [ADR：Windows 文件系统安全边界](docs/adr/0003-windows-filesystem-safety-boundary.md)
+- [ADR：版本化本地偏好](docs/adr/0004-versioned-local-preferences.md)
+- [阶段 1 / S1-06：偏好存储实现与验收范围](docs/phase1-settings-implementation.md)
 - [开发进度与环境缺项](docs/development-status.md)
 
 ## 开发环境
