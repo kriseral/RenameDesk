@@ -46,14 +46,16 @@ Vue UI
   └─ services/bridge     IPC 契约 + 浏览器测试用 mock
                 │ invoke（DTO / 命令版本）
                 ▼
-Tauri command layer（commands.rs：参数解析、调用编排、错误映射）
-  ├─ domain/             规则链、名称拆分、预览、校验、计划构造
-  ├─ filesystem/         扫描、身份检查、临时改名、目录语义适配
-  ├─ journal/             持久化操作意图、结果、恢复和撤销
-  └─ settings/            版本化偏好读写
+Tauri command layer（`commands.rs`：参数解析、稳定错误映射）
+  ├─ domain/             应用信息、偏好DTO；后续规则链/预览/计划
+  ├─ errors.rs           版本化错误码和安全消息映射
+  ├─ filesystem/         只读扫描/身份检查边界；后续执行适配
+  ├─ journal/            批次/操作状态与日志接口边界
+  ├─ settings/           版本化JSON偏好存储与迁移
+  └─ state.rs             从Tauri app config目录创建应用状态
                 │
                 ▼
-OS filesystem + app data directory
+Windows filesystem + per-user Tauri app-config directory
 ```
 
 ### 4.1 建议目录结构
@@ -67,23 +69,17 @@ src/
   types/dto.ts
   i18n/
 src-tauri/src/
-  commands.rs
+  commands.rs             Tauri commands / 参数和错误映射
+  errors.rs               schema-versioned IPC error DTO
+  state.rs                应用状态和app-config路径绑定
   domain/
-    model.rs
-    rules.rs
-    preview.rs
-    validation.rs
-    plan.rs
-  filesystem/
-    scan.rs
-    identity.rs
-    executor.rs
-    platform_names.rs
-  journal/
-    repository.rs
-    recovery.rs
-    undo.rs
-  settings.rs
+    app_info.rs           只读应用信息DTO
+    settings.rs           版本化偏好DTO/校验
+    filename.rs           Windows名称拆分/校验纯函数
+  filesystem/mod.rs       Windows只读文件系统访问边界
+  journal/mod.rs          批次/操作日志接口边界
+  settings/mod.rs         JSON读写/迁移/恢复
+  main.rs / lib.rs / build.rs
 ```
 
 ## 5. 领域对象与 IPC 契约
@@ -100,12 +96,15 @@ src-tauri/src/
 
 ### 5.2 命令边界（示例）
 
-- `scan_paths(paths, options)`：用户选中的路径 -> 条目摘要和逐项扫描结果。
-- `build_preview(items, rules, participation)`：计算预览、校验和统计，返回 plan token/version。
-- `execute_plan(plan_version, confirmation)`：重新核验磁盘状态后执行；返回每条操作结果。
-- `undo_last_batch()`：验证对象状态并安全执行反向计划。
-- `inspect_pending_recovery()` / `recover_pending(action)`：查询和处理未完成执行记录。
-- `get_settings()` / `save_settings(version, patch)`：读取和写入偏好配置。
+- `get_app_info()`：应用版本、Windows target 和 `schemaVersion`。
+- `get_settings()`：返回版本化偏好及 `first-run-defaults / loaded / migrated-from-v0 / recovered-defaults` 状态。
+- `save_settings(settings)`：Rust校验schema和字段后原子保存，返回持久化后的设置。
+- 当前所有失败通过 `CommandError { schemaVersion, code, message, retryable }` 返回；未知前端异常降级为通用 `INTERNAL`，避免泄漏本地路径。
+- `scan_paths(paths, options)`：后续只读扫描契约，返回条目摘要和逐项扫描结果。
+- `build_preview(items, rules, participation)`：后续计算预览、校验和统计，返回 plan token/version。
+- `execute_plan(plan_version, confirmation)`：后续重新核验磁盘状态后执行；返回每条操作结果。
+- `undo_last_batch()`：后续验证对象状态并安全执行反向计划。
+- `inspect_pending_recovery()` / `recover_pending(action)`：后续查询和处理未完成执行记录。
 
 这些接口是拟定的逻辑契约，不要求一次实现全部命令；CLI 不应让 UI 自行提供最终目标路径并跳过后端校验。
 
@@ -124,9 +123,9 @@ src-tauri/src/
 
 ### 6.2 持久化策略
 
-- **操作日志：SQLite**。保存批次状态、每条操作的源/临时/目标位置、执行前对象摘要、当前步骤和错误。每个文件系统动作前先提交操作意图，之后记录实际结果。设置 WAL 和合适的同步策略，并测试数据库损坏与进程终止时的恢复流程。
-- **用户偏好：版本化 JSON**。采用写临时文件再替换的方式更新；读取时兼容旧 schema 或回退默认值。
-- MVP 仅保留最近一次成功批次的撤销元数据；若 P1 引入多批次撤销，再确定保留数量、过期策略和清理提示。日志不保存文件内容。
+- **应用偏好：版本化 JSON**，保存在 Tauri per-user app-config 目录的 `preferences.json`；遵循同一锁协议的 RenameDesk 多实例使用同目录锁文件串行化写入，随后同目录写唯一临时文件、flush后用Windows replace-existing原语替换。无文件时使用默认值；未版本文件迁移至 schema v1；损坏文件回退默认但保留原文件；替换前复核已有schema，遇到未来schema版本返回 `UNSUPPORTED_VERSION` 且不覆盖。该锁不约束外部写入者。
+- **操作日志：SQLite（后续阶段）**。阶段1只建立 journal模块与状态/接口边界；S4-02再实现schema、逐步操作日志、恢复和保留策略。日志不保存文件内容。
+- 偏好设置不包含用户文件路径，不自动上传；错误消息不返回本地绝对路径。
 - SQLite 事务无法与操作系统文件改名组成一个原子事务；恢复逻辑必须把“数据库状态”和“磁盘现状”结合判断，不能只相信单一状态字段。
 
 ### 6.3 撤销边界
